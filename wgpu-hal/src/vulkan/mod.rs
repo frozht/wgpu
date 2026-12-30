@@ -1664,9 +1664,16 @@ fn map_pipeline_err(err: vk::Result) -> crate::DeviceError {
     map_host_device_oom_err(err)
 }
 
+/// The raw `VkResult` behind the last [`crate::DeviceError::Unexpected`], which does not carry it
+/// (0, `VK_SUCCESS`: none yet). For an application's crash report.
+pub static LAST_UNEXPECTED_RESULT: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(0);
+
 /// Returns [`crate::DeviceError::Unexpected`] or panics if the `internal_error_panic`
 /// feature flag is enabled.
 fn get_unexpected_err(_err: vk::Result) -> crate::DeviceError {
+    LAST_UNEXPECTED_RESULT.store(_err.as_raw(), core::sync::atomic::Ordering::Relaxed);
+    log::error!("Unexpected Vulkan result: {_err:?} ({})", _err.as_raw());
+
     #[cfg(feature = "internal_error_panic")]
     panic!("Unexpected Vulkan error: {_err:?}");
 
